@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from 'react';
 import { Stage, Layer, Image as KonvaImage } from 'react-konva';
-import { Plus, Minus, Maximize2, MousePointer2 } from 'lucide-react';
+import { Plus, Minus, Maximize2, MousePointer2, X } from 'lucide-react';
 import { useMapStore } from '../../stores/mapStore';
 import { useUIStore } from '../../stores/uiStore';
 import { useMapActions } from '../../hooks/useMapActions';
@@ -17,6 +17,7 @@ export const MapCanvas = () => {
   const perform = useMapActions();
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 800, height: 600 });
+  const [showMapHint, setShowMapHint] = useState(true);
   const [image, imageStatus] = useImage(currentMap ? `/assets/maps/${encodeURIComponent(currentMap.map.image_path)}` : '');
   const selected = currentMap?.boats.find(item => item.position.id === selectedPositionId);
 
@@ -114,7 +115,13 @@ export const MapCanvas = () => {
           <Button variant="ghost" size="sm" aria-label="Zoom in" onClick={() => setMapZoom(mapZoom * 1.25)}><Plus size={16} /></Button>
           <Button variant="ghost" size="sm" aria-label="Fit map" onClick={() => setMapZoom(1)}><Maximize2 size={16} /></Button>
         </div>
-        {!selected && map && <div className="pointer-events-none absolute right-4 top-4 max-w-52 rounded-lg bg-white/95 p-3 text-xs text-slate-600 shadow-sm"><MousePointer2 size={16} className="mb-2 text-blue-600" />Double-click the map to add a position, then assign a boat from the list.</div>}
+        {showMapHint && !selected && map && <div className="pointer-events-none absolute right-4 top-4 max-w-52 rounded-lg bg-white/95 p-3 text-xs text-slate-600 shadow-sm">
+          <div className="mb-2 flex items-center justify-between">
+            <MousePointer2 size={16} className="text-blue-600" />
+            <button type="button" aria-label="Dismiss map hint" onClick={() => setShowMapHint(false)} className="pointer-events-auto rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"><X size={16} /></button>
+          </div>
+          Double-click the map to add a position, then assign a boat from the list.
+        </div>}
       </div>
       <MapToolbar />
     </div>
