@@ -185,7 +185,7 @@ export const MapCanvas: React.FC = () => {
       </Stage>
       
       {/* Map info overlay */}
-      <div className="absolute top-4 left-4 bg-white bg-opacity-90 rounded-lg p-3 shadow-md">
+      <div className="absolute top-4 left-4 bg-white/90 rounded-lg p-3 shadow-md">
         <h3 className="font-semibold text-gray-900">{currentMap.map.name}</h3>
         <p className="text-sm text-gray-600">
           {currentMap.boats.length} positions

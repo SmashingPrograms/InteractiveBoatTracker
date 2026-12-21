@@ -45,3 +45,35 @@ build/
 # Text files
 prompt.txt
 aic.txt
+
+# Local Python environments and tooling caches
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Test and coverage output
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+coverage.xml
+playwright-report/
+test-results/
+
+# TypeScript incremental build metadata
+*.tsbuildinfo
+
+# Local SQLite databases and sidecar files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm

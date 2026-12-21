@@ -9,9 +9,16 @@ from ...core.security import create_access_token
 from ...core.config import settings
 from ...schemas.user import UserCreate, UserResponse, Token
 from ...services.auth import AuthService
-from ..deps import get_current_admin_user
+from ..deps import get_current_admin_user, get_current_user
 
 router = APIRouter()
+
+
+@router.get("/me", response_model=UserResponse)
+def read_current_user(current_user: Any = Depends(get_current_user)) -> Any:
+    """Return the authenticated user for the frontend session."""
+    return current_user
+
 
 @router.post("/login", response_model=Token)
 def login_for_access_token(

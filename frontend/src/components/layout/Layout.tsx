@@ -1,6 +1,6 @@
 // frontend/src/components/layout/Layout.tsx
 import React, { useEffect } from 'react';
-import { Navbar } from './Navbar';
+import { Navbar } from './NavBar';
 import { Sidebar } from './Sidebar';
 import { useMapStore } from '../../stores/mapStore';
 import { useMaps } from '../../hooks/useMaps';

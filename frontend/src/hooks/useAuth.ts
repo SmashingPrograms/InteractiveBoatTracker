@@ -1,5 +1,4 @@
 // frontend/src/hooks/useAuth.ts
-import { useEffect } from 'react';
 import { useAuthStore } from '../stores/authStore';
 
 export const useAuth = () => {
@@ -13,10 +12,6 @@ export const useAuth = () => {
     loadUser, 
     clearError 
   } = useAuthStore();
-
-  useEffect(() => {
-    loadUser();
-  }, [loadUser]);
 
   return {
     user,

@@ -1,5 +1,5 @@
 // frontend/src/App.tsx (Updated with routing)
-import React from 'react';
+import React, { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -10,7 +10,7 @@ import { MapManagementPage } from './components/map/MapManagementPage';
 import { BoatForm } from './components/boat/BoatForm';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
 import { useUIStore } from './stores/uiStore';
-import './styles/globals.css';
+import { useAuthStore } from './stores/authStore';
 
 // Create a client
 const queryClient = new QueryClient({
@@ -57,6 +57,12 @@ const AppContent: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  const loadUser = useAuthStore(state => state.loadUser);
+
+  useEffect(() => {
+    void loadUser();
+  }, [loadUser]);
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>

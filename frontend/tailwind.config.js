@@ -8,6 +8,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        border: '#e5e7eb',
+        ring: '#3b82f6',
         primary: {
           50: '#eff6ff',
           500: '#3b82f6',

@@ -13,7 +13,7 @@ export const Sidebar: React.FC = () => {
       {/* Mobile backdrop */}
       {sidebarOpen && (
         <div 
-          className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+          className="lg:hidden fixed inset-0 bg-black/50 z-40"
           onClick={toggleSidebar}
         />
       )}
