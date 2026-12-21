@@ -24,7 +24,7 @@ class BoatListing(Base):
     position_id = Column(Integer, ForeignKey("boat_positions.id"), nullable=True, unique=True)
     
     # Relationships
-    position = relationship("BoatPosition", back_populates="boat_listing", cascade="all, delete-orphan", single_parent=True)
+    position = relationship("BoatPosition", back_populates="boat_listing", cascade="save-update, merge", single_parent=True)
     
     def __repr__(self):
         return f"<BoatListing(index={self.index}, name='{self.name}', customer='{self.customer_name}')>"

@@ -1,161 +1,94 @@
-// frontend/src/stores/mapStore.ts
 import { create } from 'zustand';
-import { Map, MapWithBoats } from '../types/map';
-import { BoatPosition, BoatWithPosition } from '../types/boat';
-import { MapService, PositionService } from '../services';
+import type { Map, MapWithBoats } from '../types/map';
+import type { BoatPosition, BoatPositionCreate, BoatPositionUpdate } from '../types/boat';
+import { MapService, PositionService, BoatService } from '../services';
 
 interface MapState {
-  // Data
   maps: Map[];
   currentMap: MapWithBoats | null;
   selectedMapId: number | null;
-  
-  // UI State
   isLoading: boolean;
+  isSaving: boolean;
   error: string | null;
-  
-  // Actions
   loadMaps: () => Promise<void>;
-  loadMap: (mapId: number) => Promise<void>;
-  setCurrentMap: (mapId: number) => void;
-  createPosition: (positionData: Omit<BoatPosition, 'id' | 'created_at' | 'updated_at'>) => Promise<BoatPosition>;
-  updatePosition: (positionId: number, updates: Partial<BoatPosition>) => Promise<void>;
-  deletePosition: (positionId: number) => Promise<void>;
+  loadMap: (id: number) => Promise<void>;
+  refreshMap: () => Promise<void>;
+  setCurrentMap: (id: number) => void;
+  createPosition: (data: Omit<BoatPositionCreate, 'map_id'>) => Promise<BoatPosition>;
+  updatePosition: (id: number, updates: BoatPositionUpdate) => Promise<void>;
+  deletePosition: (id: number) => Promise<void>;
+  assignBoat: (boatId: number, positionId: number) => Promise<void>;
+  unassignBoat: (boatId: number) => Promise<void>;
+  removeBoat: (boatId: number) => Promise<void>;
   clearError: () => void;
 }
 
-export const useMapStore = create<MapState>((set, get) => ({
-  // Initial state
-  maps: [],
-  currentMap: null,
-  selectedMapId: null,
-  isLoading: false,
-  error: null,
-
-  loadMaps: async () => {
-    set({ isLoading: true, error: null });
-    
-    try {
-      const maps = await MapService.getMaps({ active_only: true });
-      set({ maps, isLoading: false });
-    } catch (error) {
-      set({ 
-        error: error instanceof Error ? error.message : 'Failed to load maps',
-        isLoading: false 
-      });
-    }
-  },
-
-  loadMap: async (mapId: number) => {
-    set({ isLoading: true, error: null });
-    
-    try {
-      const mapWithBoats = await MapService.getMapWithBoats(mapId);
-      set({ 
-        currentMap: mapWithBoats,
-        selectedMapId: mapId,
-        isLoading: false 
-      });
-    } catch (error) {
-      set({ 
-        error: error instanceof Error ? error.message : 'Failed to load map',
-        isLoading: false 
-      });
-    }
-  },
-
-  setCurrentMap: (mapId: number) => {
-    const { loadMap } = get();
-    loadMap(mapId);
-  },
-
-  createPosition: async (positionData) => {
-    const { currentMap } = get();
-    
-    try {
-      const newPosition = await PositionService.createPosition({
-        ...positionData,
-        map_id: currentMap!.map.id
-      });
-      
-      // Update local state
-      if (currentMap) {
-        const newBoatWithPosition: BoatWithPosition = {
-          boat: undefined,
-          position: newPosition
-        };
-        
-        const updatedMap = {
-          ...currentMap,
-          boats: [...currentMap.boats, newBoatWithPosition]
-        };
-        
-        set({ currentMap: updatedMap });
-      }
-      
-      return newPosition;
-    } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Failed to create position' });
+export const useMapStore = create<MapState>((set, get) => {
+  const save = async <T,>(operation: () => Promise<T>): Promise<T> => {
+    if (get().isSaving) throw new Error('Please wait for the current change to finish saving.');
+    set({ isSaving: true, error: null });
+    try { return await operation(); }
+    catch (error) {
+      set({ error: error instanceof Error ? error.message : 'Unable to save this change. Please retry.' });
       throw error;
-    }
-  },
-
-  updatePosition: async (positionId: number, updates: Partial<BoatPosition>) => {
-    const { currentMap } = get();
-    
-    try {
-      await PositionService.updatePosition(positionId, updates);
-      
-      // Update local state
-      if (currentMap) {
-        const updatedBoats = currentMap.boats.map(boatWithPos => {
-          if (boatWithPos.position.id === positionId) {
-            return {
-              ...boatWithPos,
-              position: { ...boatWithPos.position, ...updates }
-            };
-          }
-          return boatWithPos;
-        });
-        
-        set({ 
-          currentMap: { 
-            ...currentMap, 
-            boats: updatedBoats 
-          }
-        });
-      }
-    } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Failed to update position' });
-      throw error;
-    }
-  },
-
-  deletePosition: async (positionId: number) => {
-    const { currentMap } = get();
-    
-    try {
-      await PositionService.deletePosition(positionId);
-      
-      // Update local state
-      if (currentMap) {
-        const updatedBoats = currentMap.boats.filter(
-          boatWithPos => boatWithPos.position.id !== positionId
-        );
-        
-        set({ 
-          currentMap: { 
-            ...currentMap, 
-            boats: updatedBoats 
-          }
-        });
-      }
-    } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Failed to delete position' });
-      throw error;
-    }
-  },
-
-  clearError: () => set({ error: null }),
-}));
-
+    } finally { set({ isSaving: false }); }
+  };
+  return {
+    maps: [], currentMap: null, selectedMapId: null, isLoading: false, isSaving: false, error: null,
+    loadMaps: async () => {
+      try { set({ maps: await MapService.getMaps({ active_only: true }) }); }
+      catch (error) { set({ error: String(error) }); }
+    },
+    loadMap: async (id) => {
+      set({ isLoading: true, selectedMapId: id, error: null });
+      try {
+        const currentMap = await MapService.getMapWithBoats(id);
+        if (get().selectedMapId === id) set({ currentMap });
+      } catch (error) { set({ error: error instanceof Error ? error.message : 'Unable to load map' }); }
+      finally { set({ isLoading: false }); }
+    },
+    refreshMap: async () => {
+      const id = get().selectedMapId;
+      if (!id) return;
+      const currentMap = await MapService.getMapWithBoats(id);
+      if (get().selectedMapId === id) set({ currentMap });
+    },
+    setCurrentMap: id => { void get().loadMap(id); },
+    createPosition: data => save(async () => {
+      const map = get().currentMap?.map;
+      if (!map) throw new Error('The map has not loaded yet.');
+      const position = await PositionService.createPosition({
+        width: 44, height: 22, color: 'blue', rotation: 0,
+        x: map.image_width / 2, y: map.image_height / 2,
+        ...data, map_id: map.id,
+      });
+      set(state => ({ currentMap: state.currentMap ? {
+        ...state.currentMap, boats: [...state.currentMap.boats, { position }],
+      } : null }));
+      return position;
+    }),
+    updatePosition: (id, updates) => save(async () => {
+      const position = await PositionService.updatePosition(id, updates);
+      set(state => ({ currentMap: state.currentMap ? {
+        ...state.currentMap, boats: state.currentMap.boats.map(item => item.position.id === id ? { ...item, position } : item),
+      } : null }));
+    }),
+    deletePosition: id => save(async () => {
+      await PositionService.deletePosition(id);
+      await get().refreshMap();
+    }),
+    assignBoat: (boatId, positionId) => save(async () => {
+      await BoatService.assignBoatToPosition(boatId, positionId);
+      await get().refreshMap();
+    }),
+    unassignBoat: boatId => save(async () => {
+      await BoatService.unassignBoat(boatId);
+      await get().refreshMap();
+    }),
+    removeBoat: boatId => save(async () => {
+      await BoatService.deleteBoat(boatId);
+      await get().refreshMap();
+    }),
+    clearError: () => set({ error: null }),
+  };
+});

@@ -42,7 +42,8 @@ class ApiClient {
         detail: 'An error occurred',
         status_code: response.status
       }));
-      throw new ApiError(error.detail, response.status);
+      const message = Array.isArray(error.detail) ? error.detail.map((item: { msg: string }) => item.msg).join('; ') : error.detail;
+      throw new ApiError(message || 'Request failed', response.status);
     }
 
     return response.json();

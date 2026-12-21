@@ -55,7 +55,7 @@ export const BoatForm: React.FC<BoatFormProps> = ({ boat }) => {
       });
     }
     setErrors({});
-  }, [boat]);
+  }, [boat, showBoatForm]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -92,18 +92,19 @@ export const BoatForm: React.FC<BoatFormProps> = ({ boat }) => {
     if (!validateForm()) return;
 
     try {
+      const payload = { ...formData, index: Number(formData.index), section: formData.section || undefined };
       if (boat) {
         await updateBoat.mutateAsync({
           id: boat.id,
-          data: formData as BoatListingUpdate
+          data: { ...payload, section: formData.section || null } as BoatListingUpdate
         });
       } else {
-        await createBoat.mutateAsync(formData);
+        await createBoat.mutateAsync(payload);
       }
       
       hideBoatFormModal();
     } catch (error) {
-      console.error('Form submission error:', error);
+      setErrors({ submit: error instanceof Error ? error.message : 'Unable to save boat. Please retry.' });
     }
   };
 
@@ -117,6 +118,7 @@ export const BoatForm: React.FC<BoatFormProps> = ({ boat }) => {
       size="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {errors.submit && <p role="alert" className="text-sm text-red-600">{errors.submit}</p>}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="index" className="block text-sm font-medium text-gray-700 mb-1">

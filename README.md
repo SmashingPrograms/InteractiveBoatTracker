@@ -413,6 +413,29 @@ For technical issues or feature requests:
 
 ---
 
+## Current single-map preview
+
+The main app opens **Map 1**, using `frontend/public/assets/maps/Map 1.jpg`.
+To register it in the configured backend database, run from the repository root:
+
+```sh
+python scripts/setup_default_map.py
+```
+
+Optionally pass `--demo-positions` to place up to 12 existing fictional demo boats
+on an empty map. It does not generate customer records or duplicate placements.
+
+Use **Add position** (or double-click the map), select the marker, then choose
+**Assign selected** on a boat in the sidebar. Drag markers to move them; the
+inspector controls rotation, dimensions, and color. **Find on map** selects a
+boat's marker. Changes save automatically. Unassigning a boat keeps its empty
+position; removing a position keeps the boat in the list.
+
+Keyboard controls with a marker selected: arrows/WASD move, Shift moves faster,
+`[`/`]` rotate, `+`/`-` resize, and Escape deselects. Zoom and Fit controls are
+at the bottom of the map. Map switching remains a future UI feature; the data
+model still associates each position with a map.
+
 ## Next Phase: v3.0 Features
 
 Planned for future releases:

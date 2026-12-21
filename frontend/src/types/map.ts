@@ -1,3 +1,4 @@
+import type { BoatWithPosition } from './boat';
 // frontend/src/types/map.ts
 export interface Map {
   id: number;

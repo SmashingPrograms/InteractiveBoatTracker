@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from ..models.boat_listing import BoatListing
 from ..models.boat_position import BoatPosition
+from ..models.map import Map
 from ..schemas.boat_listing import BoatListingCreate, BoatListingUpdate
 from ..schemas.boat_position import BoatPositionCreate, BoatPositionUpdate
 from ..core.exceptions import NotFoundError, ValidationError, DuplicateError
@@ -92,14 +93,12 @@ class BoatService:
     
     @staticmethod
     def delete_boat(db: Session, boat_id: int) -> bool:
-        """Delete boat listing and its position"""
+        """Delete a listing while preserving its map position for reuse."""
         db_boat = BoatService.get_boat_by_id(db, boat_id)
         if not db_boat:
             raise NotFoundError("Boat not found")
         
-        # Delete associated position first (cascade should handle this)
-        if db_boat.position:
-            db.delete(db_boat.position)
+        db_boat.position = None
         
         db.delete(db_boat)
         db.commit()
@@ -119,6 +118,8 @@ class BoatService:
     @staticmethod
     def create_position(db: Session, position_create: BoatPositionCreate) -> BoatPosition:
         """Create new boat position"""
+        if not db.get(Map, position_create.map_id):
+            raise NotFoundError("Map not found")
         db_position = BoatPosition(**position_create.dict())
         db.add(db_position)
         db.commit()
@@ -150,7 +151,7 @@ class BoatService:
         # Update associated boat listing
         if db_position.boat_listing:
             db_position.boat_listing.is_mapped = False
-            db_position.boat_listing.position_id = None
+            db_position.boat_listing.position = None
         
         db.delete(db_position)
         db.commit()
@@ -168,15 +169,11 @@ class BoatService:
             raise NotFoundError("Position not found")
         
         # Check if position is already assigned
-        if db_position.boat_listing:
+        if db_position.boat_listing and db_position.boat_listing.id != boat_id:
             raise ValidationError("Position already assigned to another boat")
         
-        # Unassign boat from previous position if any
-        if db_boat.position:
-            db_boat.position.boat_listing = None
-        
-        # Assign boat to new position
-        db_boat.position_id = position_id
+        # Keep the old position available when a boat is reassigned.
+        db_boat.position = db_position
         db_boat.is_mapped = True
         
         db.commit()
@@ -193,7 +190,7 @@ class BoatService:
         if not db_boat.position:
             raise ValidationError("Boat is not currently assigned to any position")
         
-        db_boat.position_id = None
+        db_boat.position = None
         db_boat.is_mapped = False
         
         db.commit()

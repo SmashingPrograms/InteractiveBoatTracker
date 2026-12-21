@@ -16,7 +16,7 @@ export class PositionService {
   }
 
   static async createPosition(positionData: BoatPositionCreate): Promise<BoatPosition> {
-    return apiClient.post<BoatPosition>('/positions', positionData);
+    return apiClient.post<BoatPosition>('/positions/', positionData);
   }
 
   static async updatePosition(id: number, positionData: BoatPositionUpdate): Promise<BoatPosition> {

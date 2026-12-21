@@ -53,7 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
         className="fixed inset-0 bg-black/50 transition-opacity"
         onClick={onClose}
       />
-      <div className={cn(
+      <div role="dialog" aria-modal="true" aria-label={title} className={cn(
         'relative bg-white rounded-lg shadow-xl w-full',
         sizes[size],
         className

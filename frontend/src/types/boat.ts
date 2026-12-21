@@ -1,3 +1,4 @@
+import type { SearchParams } from './api';
 // frontend/src/types/boat.ts
 export interface BoatListing {
   id: number;

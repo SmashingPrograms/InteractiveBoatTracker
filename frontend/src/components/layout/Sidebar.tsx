@@ -42,9 +42,9 @@ export const Sidebar: React.FC = () => {
       
       {/* Sidebar */}
       <div className={cn(
-        'fixed lg:relative inset-y-0 left-0 z-50 flex flex-col bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out',
+        'fixed lg:relative lg:shrink-0 inset-y-0 left-0 z-50 flex flex-col bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-      )} style={{ width: sidebarWidth }}>
+      )} style={{ width: sidebarWidth, maxWidth: '100vw' }}>
         
         {/* Sidebar header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200">

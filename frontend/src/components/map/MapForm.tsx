@@ -96,11 +96,11 @@ export const MapForm: React.FC<MapFormProps> = ({ map }) => {
       newErrors.image_path = 'Map image is required';
     }
     
-    if (formData.image_width <= 0) {
+    if ((formData.image_width ?? 0) <= 0) {
       newErrors.image_width = 'Width must be greater than 0';
     }
     
-    if (formData.image_height <= 0) {
+    if ((formData.image_height ?? 0) <= 0) {
       newErrors.image_height = 'Height must be greater than 0';
     }
 

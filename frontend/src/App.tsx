@@ -6,7 +6,6 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { Layout } from './components/layout/Layout';
 import { MapCanvas } from './components/map/MapCanvas';
-import { MapManagementPage } from './components/map/MapManagementPage';
 import { BoatForm } from './components/boat/BoatForm';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
 import { useUIStore } from './stores/uiStore';
@@ -23,32 +22,23 @@ const queryClient = new QueryClient({
 });
 
 const AppContent: React.FC = () => {
-  const { showConfirmDialog, confirmDialogConfig, hideConfirm, currentPage } = useUIStore();
+  const { showConfirmDialog, confirmDialogConfig, hideConfirm, editingBoat } = useUIStore();
 
-  const renderCurrentPage = () => {
-    switch (currentPage) {
-      case 'maps':
-        return <MapManagementPage />;
-      case 'map':
-      default:
-        return <MapCanvas />;
-    }
-  };
 
   return (
     <Layout>
-      {renderCurrentPage()}
+      <MapCanvas />
       
       {/* Global modals */}
-      <BoatForm />
+      <BoatForm key={editingBoat?.id ?? 'new'} boat={editingBoat ?? undefined} />
       
       {showConfirmDialog && confirmDialogConfig && (
         <ConfirmDialog
           isOpen={showConfirmDialog}
           title={confirmDialogConfig.title}
           message={confirmDialogConfig.message}
-          onConfirm={confirmDialogConfig.onConfirm}
-          onCancel={confirmDialogConfig.onCancel || hideConfirm}
+          onConfirm={() => { hideConfirm(); confirmDialogConfig.onConfirm(); }}
+          onCancel={() => { hideConfirm(); confirmDialogConfig.onCancel?.(); }}
           variant="danger"
         />
       )}

@@ -1,3 +1,4 @@
+import { useMapStore } from '../stores/mapStore';
 // frontend/src/hooks/useBoats.ts
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BoatService } from '../services/boats';
@@ -50,6 +51,7 @@ export const useCreateBoat = () => {
     mutationFn: (boatData: BoatListingCreate) => BoatService.createBoat(boatData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['boats'] });
+      void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
     },
   });
 };
@@ -63,6 +65,7 @@ export const useUpdateBoat = () => {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['boat', id] });
       queryClient.invalidateQueries({ queryKey: ['boats'] });
+      void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
     },
   });
 };
@@ -74,6 +77,7 @@ export const useDeleteBoat = () => {
     mutationFn: (id: number) => BoatService.deleteBoat(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['boats'] });
+      void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
     },
   });
 };
@@ -86,6 +90,7 @@ export const useAssignBoat = () => {
       BoatService.assignBoatToPosition(boatId, positionId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['boats'] });
+      void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
       queryClient.invalidateQueries({ queryKey: ['maps'] });
     },
   });
