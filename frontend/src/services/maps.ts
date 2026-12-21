@@ -9,7 +9,7 @@ export interface MapSearchParams extends PaginationParams {
 
 export class MapService {
   static async getMaps(params?: MapSearchParams): Promise<Map[]> {
-    return apiClient.get<Map[]>('/maps', params);
+    return apiClient.get<Map[]>('/maps/', params);
   }
 
   static async getMap(id: number): Promise<Map> {
@@ -21,7 +21,7 @@ export class MapService {
   }
 
   static async createMap(mapData: MapCreate): Promise<Map> {
-    return apiClient.post<Map>('/maps', mapData);
+    return apiClient.post<Map>('/maps/', mapData);
   }
 
   static async updateMap(id: number, mapData: MapUpdate): Promise<Map> {

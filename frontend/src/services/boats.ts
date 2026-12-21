@@ -9,7 +9,7 @@ import {
 
 export class BoatService {
   static async getBoats(params?: BoatSearchParams): Promise<BoatListing[]> {
-    return apiClient.get<BoatListing[]>('/boats', params);
+    return apiClient.get<BoatListing[]>('/boats/', params);
   }
 
   static async getBoat(id: number): Promise<BoatListing> {
@@ -21,7 +21,7 @@ export class BoatService {
   }
 
   static async createBoat(boatData: BoatListingCreate): Promise<BoatListing> {
-    return apiClient.post<BoatListing>('/boats', boatData);
+    return apiClient.post<BoatListing>('/boats/', boatData);
   }
 
   static async updateBoat(id: number, boatData: BoatListingUpdate): Promise<BoatListing> {
