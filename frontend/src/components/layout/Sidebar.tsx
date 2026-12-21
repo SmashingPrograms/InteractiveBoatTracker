@@ -1,5 +1,6 @@
 // frontend/src/components/layout/Sidebar.tsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import type { BoatSearchParams } from '../../types/boat';
 import { useUIStore } from '../../stores/uiStore';
 import { BoatList } from '../boat/BoatList';
 import { BoatSearch } from '../boat/BoatSearch';
@@ -7,6 +8,27 @@ import { cn } from '../../utils/cn';
 
 export const Sidebar: React.FC = () => {
   const { sidebarOpen, sidebarWidth, toggleSidebar } = useUIStore();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchParams, setSearchParams] = useState<BoatSearchParams>({ skip: 0, limit: 10, search: '' });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const search = searchTerm.trim();
+      setSearchParams(previous => previous.search === search
+        ? previous
+        : { ...previous, search, skip: 0 });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  const submitSearch = () => {
+    setSearchParams(previous => ({ ...previous, search: searchTerm.trim(), skip: 0 }));
+  };
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSearchParams({ skip: 0, limit: 10, search: '' });
+  };
 
   return (
     <>
@@ -41,12 +63,12 @@ export const Sidebar: React.FC = () => {
         
         {/* Search */}
         <div className="p-4 border-b border-gray-200">
-          <BoatSearch />
+          <BoatSearch searchTerm={searchTerm} onSearchChange={setSearchTerm} onSearchSubmit={submitSearch} />
         </div>
         
         {/* Boat list */}
         <div className="flex-1 overflow-y-auto">
-          <BoatList />
+          <BoatList searchParams={searchParams} setSearchParams={setSearchParams} onClearFilters={clearFilters} />
         </div>
       </div>
     </>

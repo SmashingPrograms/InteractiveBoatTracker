@@ -1,26 +1,19 @@
 // frontend/src/components/boat/BoatList.tsx
-import React, { useState } from 'react';
+import React from 'react';
 import { useBoats } from '../../hooks/useBoats';
-import { useDebounce } from '../../hooks/useDebounce';
 import { BoatCard } from './BoatCard';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { Button } from '../common/Button';
 import { BoatSearchParams } from '../../types/boat';
 
-export const BoatList: React.FC = () => {
-  const [searchParams, setSearchParams] = useState<BoatSearchParams>({
-    skip: 0,
-    limit: 10,
-    search: '',
-    mapped_only: undefined,
-    section: undefined,
-  });
+interface BoatListProps {
+  searchParams: BoatSearchParams;
+  setSearchParams: React.Dispatch<React.SetStateAction<BoatSearchParams>>;
+  onClearFilters: () => void;
+}
 
-  const debouncedSearch = useDebounce(searchParams.search || '', 300);
-  const { data: boats = [], isLoading, error } = useBoats({
-    ...searchParams,
-    search: debouncedSearch,
-  });
+export const BoatList: React.FC<BoatListProps> = ({ searchParams, setSearchParams, onClearFilters }) => {
+  const { data: boats = [], isLoading, error } = useBoats(searchParams);
 
   const handleLoadMore = () => {
     setSearchParams(prev => ({
@@ -81,7 +74,7 @@ export const BoatList: React.FC = () => {
         </div>
         
         <Button
-          onClick={() => setSearchParams({ skip: 0, limit: 10, search: '' })}
+          onClick={onClearFilters}
           variant="ghost"
           size="sm"
           className="w-full"

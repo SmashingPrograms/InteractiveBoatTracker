@@ -1,23 +1,29 @@
 // frontend/src/components/boat/BoatSearch.tsx
-import React, { useState } from 'react';
-import { useDebounce } from '../../hooks/useDebounce';
+import React from 'react';
 import { useUIStore } from '../../stores/uiStore';
 
-export const BoatSearch: React.FC = () => {
-  const [searchTerm, setSearchTerm] = useState('');
+interface BoatSearchProps {
+  searchTerm: string;
+  onSearchChange: (value: string) => void;
+  onSearchSubmit: () => void;
+}
+
+export const BoatSearch: React.FC<BoatSearchProps> = ({ searchTerm, onSearchChange, onSearchSubmit }) => {
   const { showBoatFormModal } = useUIStore();
   
-  // TODO: Connect to boat search functionality
-  const debouncedSearch = useDebounce(searchTerm, 300);
 
   return (
     <div className="space-y-3">
-      <div className="relative">
+      <form className="relative" role="search" onSubmit={(event) => {
+        event.preventDefault();
+        onSearchSubmit();
+      }}>
         <input
-          type="text"
+          type="search"
+          aria-label="Search boats"
           placeholder="Search boats..."
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => onSearchChange(e.target.value)}
           className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
         />
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -25,7 +31,7 @@ export const BoatSearch: React.FC = () => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
-      </div>
+      </form>
       
       <button
         onClick={showBoatFormModal}
