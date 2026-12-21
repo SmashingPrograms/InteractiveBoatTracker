@@ -1,6 +1,6 @@
 // frontend/src/components/boat/BoatList.tsx
 import React from 'react';
-import { useBoats } from '../../hooks/useBoats';
+import { useBoatPages } from '../../hooks/useBoats';
 import { BoatCard } from './BoatCard';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { Button } from '../common/Button';
@@ -13,14 +13,8 @@ interface BoatListProps {
 }
 
 export const BoatList: React.FC<BoatListProps> = ({ searchParams, setSearchParams, onClearFilters }) => {
-  const { data: boats = [], isLoading, error } = useBoats(searchParams);
-
-  const handleLoadMore = () => {
-    setSearchParams(prev => ({
-      ...prev,
-      skip: (prev.skip || 0) + (prev.limit || 10),
-    }));
-  };
+  const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useBoatPages(searchParams);
+  const boats = data?.pages.flatMap(page => page.boats) ?? [];
 
   const handleFilterChange = (key: keyof BoatSearchParams, value: any) => {
     setSearchParams(prev => ({
@@ -30,7 +24,7 @@ export const BoatList: React.FC<BoatListProps> = ({ searchParams, setSearchParam
     }));
   };
 
-  if (error) {
+  if (error && boats.length === 0) {
     return (
       <div className="p-4 text-center">
         <p className="text-red-600 mb-4">Failed to load boats</p>
@@ -102,14 +96,19 @@ export const BoatList: React.FC<BoatListProps> = ({ searchParams, setSearchParam
                   <BoatCard key={boat.id} boat={boat} />
                 ))}
                 
-                {boats.length >= (searchParams.limit || 10) && (
+                {error && (
+                  <p role="alert" className="text-sm text-red-600">
+                    Could not load more boats. Your existing results are still shown; try again.
+                  </p>
+                )}
+                {hasNextPage && (
                   <div className="pt-4">
                     <Button
-                      onClick={handleLoadMore}
+                      onClick={() => { void fetchNextPage(); }}
                       variant="ghost"
                       size="sm"
                       className="w-full"
-                      isLoading={isLoading}
+                      isLoading={isFetchingNextPage}
                     >
                       Load More
                     </Button>

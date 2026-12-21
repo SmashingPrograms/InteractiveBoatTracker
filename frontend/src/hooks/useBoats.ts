@@ -1,5 +1,5 @@
 // frontend/src/hooks/useBoats.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BoatService } from '../services/boats';
 import { BoatListing, BoatListingCreate, BoatListingUpdate, BoatSearchParams } from '../types/boat';
 
@@ -8,6 +8,30 @@ export const useBoats = (params?: BoatSearchParams) => {
     queryKey: ['boats', params],
     queryFn: () => BoatService.getBoats(params),
     staleTime: 1000 * 60 * 5, // 5 minutes
+  });
+};
+
+// Fetch one extra record so a full final page does not offer an empty next page.
+export const useBoatPages = (params: BoatSearchParams) => {
+  const { skip: _skip, limit = 10, ...filters } = params;
+  const pageSize = Math.min(Math.max(limit, 1), 99);
+
+  return useInfiniteQuery({
+    queryKey: ['boats', 'pages', filters, pageSize],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const rows = await BoatService.getBoats({
+        ...filters,
+        skip: pageParam,
+        limit: pageSize + 1,
+      });
+      return {
+        boats: rows.slice(0, pageSize),
+        nextOffset: rows.length > pageSize ? pageParam + pageSize : undefined,
+      };
+    },
+    getNextPageParam: lastPage => lastPage.nextOffset,
+    staleTime: 1000 * 60 * 5,
   });
 };
 
