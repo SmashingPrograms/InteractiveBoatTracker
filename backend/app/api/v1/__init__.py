@@ -12,3 +12,6 @@ api_router.include_router(maps_router, prefix="/maps", tags=["maps"])
 api_router.include_router(boats_router, prefix="/boats", tags=["boats"])
 api_router.include_router(positions_router, prefix="/positions", tags=["positions"])
 
+
+from .history import router as history_router
+api_router.include_router(history_router, prefix="/history", tags=["history"])

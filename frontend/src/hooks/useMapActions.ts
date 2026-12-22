@@ -8,6 +8,7 @@ export const useMapActions = () => {
     try {
       await operation();
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['history'] }),
         queryClient.invalidateQueries({ queryKey: ['boats'] }),
         queryClient.invalidateQueries({ queryKey: ['maps'] }),
         queryClient.invalidateQueries({ queryKey: ['mapWithBoats'] }),

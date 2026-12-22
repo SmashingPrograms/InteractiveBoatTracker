@@ -34,6 +34,7 @@ export const useCreateMap = () => {
   return useMutation({
     mutationFn: (mapData: MapCreate) => MapService.createMap(mapData),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['maps'] });
     },
   });
@@ -47,6 +48,7 @@ export const useUpdateMap = () => {
       MapService.updateMap(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['map', id] });
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['maps'] });
       queryClient.invalidateQueries({ queryKey: ['mapWithBoats', id] });
     },
@@ -59,6 +61,7 @@ export const useDeleteMap = () => {
   return useMutation({
     mutationFn: (id: number) => MapService.deleteMap(id),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['maps'] });
     },
   });

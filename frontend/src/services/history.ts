@@ -1,0 +1,23 @@
+import { apiClient } from './api';
+
+export interface Revision {
+  id: number;
+  parent_id: number | null;
+  label: string;
+  actor: string | null;
+  created_at: string;
+  changes: { entity: string; id: number; action: string; fields: Record<string, { before: unknown; after: unknown }> }[];
+}
+export interface HistoryStatus {
+  version: number;
+  current_id: number | null;
+  can_undo: boolean;
+  can_redo: boolean;
+  next_before: number | null;
+  revisions: Revision[];
+}
+export const HistoryService = {
+  list: (before_id?: number) => apiClient.get<HistoryStatus>('/history/', { before_id }),
+  change: (action: 'undo' | 'redo' | 'restore', expected_version: number, revision_id?: number) =>
+    apiClient.post<HistoryStatus>(`/history/${action}`, { expected_version, revision_id }),
+};

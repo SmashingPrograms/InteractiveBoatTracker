@@ -1,3 +1,4 @@
+from .history import recorded
 # backend/app/services/map.py
 from typing import Optional, List
 from sqlalchemy.orm import Session
@@ -29,6 +30,7 @@ class MapService:
         return query.offset(skip).limit(limit).all()
     
     @staticmethod
+    @recorded('Create map')
     def create_map(db: Session, map_create: MapCreate) -> Map:
         """Create new map"""
         # Validate unique name for active maps
@@ -40,11 +42,12 @@ class MapService:
         
         db_map = Map(**map_create.dict())
         db.add(db_map)
-        db.commit()
+        db.flush()
         db.refresh(db_map)
         return db_map
     
     @staticmethod
+    @recorded('Update map')
     def update_map(db: Session, map_id: int, map_update: MapUpdate) -> Map:
         """Update existing map"""
         db_map = MapService.get_map_by_id(db, map_id)
@@ -63,11 +66,12 @@ class MapService:
         for field, value in update_data.items():
             setattr(db_map, field, value)
         
-        db.commit()
+        db.flush()
         db.refresh(db_map)
         return db_map
     
     @staticmethod
+    @recorded('Delete map')
     def delete_map(db: Session, map_id: int) -> bool:
         """Soft delete map (set inactive)"""
         db_map = MapService.get_map_by_id(db, map_id)
@@ -79,11 +83,11 @@ class MapService:
         if position_count > 0:
             # Soft delete - set inactive
             db_map.is_active = False
-            db.commit()
+            db.flush()
         else:
             # Hard delete if no positions
             db.delete(db_map)
-            db.commit()
+            db.flush()
         
         return True
     

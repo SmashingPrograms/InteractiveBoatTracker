@@ -39,6 +39,7 @@ def get_current_user(
             detail="Inactive user"
         )
     
+    db.info["actor"] = user.email
     return user
 
 def get_current_admin_user(current_user: User = Depends(get_current_user)) -> User:

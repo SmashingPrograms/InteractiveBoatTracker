@@ -1,0 +1,157 @@
+"""Atomic marina snapshots. Users, credentials and image file bytes are never restored."""
+from datetime import datetime
+from functools import wraps
+from sqlalchemy import DateTime, delete, insert, select, update
+from sqlalchemy.orm import defer
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from fastapi import HTTPException
+from ..models import Map, BoatPosition, BoatListing
+from ..models.revision import Revision, HistoryState
+
+TABLES = [('maps', Map), ('positions', BoatPosition), ('boats', BoatListing)]
+
+
+def snapshot(db):
+    result = {}
+    for name, model in TABLES:
+        result[name] = [
+            {key: value.isoformat() if isinstance(value, datetime) else value for key, value in row.items()}
+            for row in db.execute(select(model.__table__).order_by(model.id)).mappings()
+        ]
+    return result
+
+
+def changes_between(before, after):
+    changes = []
+    for name, _ in TABLES:
+        old = {row['id']: row for row in before[name]}
+        new = {row['id']: row for row in after[name]}
+        for id in sorted(old.keys() | new.keys()):
+            a, b = old.get(id), new.get(id)
+            fields = {key: {'before': a.get(key) if a else None, 'after': b.get(key) if b else None}
+                      for key in (a or b) if key not in ('created_at', 'updated_at')
+                      and (a is None or b is None or a.get(key) != b.get(key))}
+            if fields:
+                changes.append({'entity': name, 'id': id, 'action': 'added' if a is None else 'removed' if b is None else 'updated', 'fields': fields})
+    return changes
+
+
+def lock_state(db):
+    # The singleton UPDATE serializes writes, including across worker processes.
+    dialect = db.get_bind().dialect.name
+    constructor = sqlite_insert if dialect == 'sqlite' else pg_insert
+    db.execute(constructor(HistoryState).values(id=1, version=0, redo_ids=[]).on_conflict_do_nothing(index_elements=['id']))
+    db.execute(update(HistoryState).where(HistoryState.id == 1).values(version=HistoryState.version + 1))
+    state = db.get(HistoryState, 1, populate_existing=True)
+    if state.current_id is None:
+        initial = Revision(label='Initial marina state', actor=db.info.get('actor'), snapshot=snapshot(db), changes=[])
+        db.add(initial)
+        db.flush()
+        state.current_id = initial.id
+        db.flush()
+    return state
+
+
+def add_revision(db, state, before, after, label, force=False):
+    changes = changes_between(before, after)
+    if not changes and not force:
+        return
+    revision = Revision(parent_id=state.current_id, label=label, actor=db.info.get('actor'), snapshot=after, changes=changes)
+    db.add(revision)
+    db.flush()
+    state.current_id = revision.id
+    state.redo_ids = []
+
+
+def recorded(label):
+    """Wrap a service mutation; the data and revision commit together or neither does."""
+    def decorate(operation):
+        @wraps(operation)
+        def run(db, *args, **kwargs):
+            try:
+                state = lock_state(db)
+                before = snapshot(db)
+                current = db.get(Revision, state.current_id)
+                add_revision(db, state, current.snapshot, before, 'Imported changes made outside the app')
+                result = operation(db, *args, **kwargs)
+                db.flush()
+                add_revision(db, state, before, snapshot(db), label)
+                db.commit()
+                return result
+            except Exception:
+                db.rollback()
+                raise
+        return run
+    return decorate
+
+
+def restore_snapshot(db, data):
+    # Delete children first, then insert parents first; preserves identifiers and assignments.
+    for _, model in reversed(TABLES):
+        db.execute(delete(model.__table__))
+    for name, model in TABLES:
+        rows = []
+        for saved in data[name]:
+            row = dict(saved)
+            for column in model.__table__.columns:
+                if isinstance(column.type, DateTime) and row.get(column.name):
+                    row[column.name] = datetime.fromisoformat(row[column.name])
+            rows.append(row)
+        if rows:
+            db.execute(insert(model.__table__), rows)
+    db.expire_all()
+
+
+def navigate(db, action, expected_version, revision_id=None):
+    try:
+        state = lock_state(db)
+        if state.version - 1 != expected_version:
+            raise HTTPException(409, 'The marina changed. Refresh history before trying again.')
+        current = db.get(Revision, state.current_id)
+        if changes_between(current.snapshot, snapshot(db)):
+            raise HTTPException(409, 'Marina data changed outside history. Make an app edit before restoring.')
+        if action == 'undo':
+            if current.parent_id is None:
+                raise HTTPException(409, 'Nothing to undo.')
+            target = db.get(Revision, current.parent_id)
+            state.redo_ids = [*state.redo_ids, current.id]
+        elif action == 'redo':
+            if not state.redo_ids:
+                raise HTTPException(409, 'Nothing to redo.')
+            target = db.get(Revision, state.redo_ids[-1])
+            state.redo_ids = state.redo_ids[:-1]
+        else:
+            target = db.get(Revision, revision_id)
+            if target is None:
+                raise HTTPException(404, 'Revision not found.')
+        before = snapshot(db)
+        # Flush cursor changes before expiring ORM objects during restore.
+        db.flush()
+        restore_snapshot(db, target.snapshot)
+        if action == 'restore':
+            add_revision(db, state, before, snapshot(db), f'Restored revision #{target.id}', force=True)
+        else:
+            state.current_id = target.id
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+def status(db, limit=50, before_id=None):
+    state = db.get(HistoryState, 1, populate_existing=True)
+    parent_id = db.scalar(select(Revision.parent_id).where(Revision.id == state.current_id)) if state and state.current_id else None
+    query = select(Revision).options(defer(Revision.snapshot)).order_by(Revision.id.desc()).limit(limit + 1)
+    if before_id:
+        query = query.where(Revision.id < before_id)
+    rows = list(db.scalars(query))
+    return {
+        'version': state.version if state else 0,
+        'current_id': state.current_id if state else None,
+        'can_undo': parent_id is not None,
+        'can_redo': bool(state and state.redo_ids),
+        'next_before': rows[limit - 1].id if len(rows) > limit else None,
+        'revisions': [{'id': r.id, 'parent_id': r.parent_id, 'label': r.label,
+                       'actor': r.actor, 'created_at': r.created_at, 'changes': r.changes} for r in rows[:limit]],
+    }

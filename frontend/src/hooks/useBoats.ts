@@ -50,6 +50,7 @@ export const useCreateBoat = () => {
   return useMutation({
     mutationFn: (boatData: BoatListingCreate) => BoatService.createBoat(boatData),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['boats'] });
       void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
     },
@@ -64,6 +65,7 @@ export const useUpdateBoat = () => {
       BoatService.updateBoat(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['boat', id] });
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['boats'] });
       void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
     },
@@ -76,6 +78,7 @@ export const useDeleteBoat = () => {
   return useMutation({
     mutationFn: (id: number) => BoatService.deleteBoat(id),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['boats'] });
       void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
     },
@@ -89,6 +92,7 @@ export const useAssignBoat = () => {
     mutationFn: ({ boatId, positionId }: { boatId: number; positionId: number }) =>
       BoatService.assignBoatToPosition(boatId, positionId),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['history'] });
       queryClient.invalidateQueries({ queryKey: ['boats'] });
       void useMapStore.getState().refreshMap().catch(error => useMapStore.setState({ error: String(error) }));
       queryClient.invalidateQueries({ queryKey: ['maps'] });

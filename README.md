@@ -445,3 +445,38 @@ Planned for future releases:
 - Mobile app companion
 - Integration with marina POS systems
 - Automated reporting and insights
+
+## Version history and undo/redo
+
+The map toolbar includes **Undo**, **Redo**, and **History**. Each saved boat,
+assignment, position, or map edit stores a database revision with its time,
+author, and field changes. History is shared across users and survives restarts.
+The existing marina is captured as the initial revision when the updated backend
+starts; earlier edits cannot be reconstructed.
+
+- **Undo / Redo:** step backward or forward through changes. Keyboard shortcuts:
+  Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl+Y), outside text fields and dialogs.
+- **History → View changes:** inspect before/after values; load older revisions
+  as needed.
+- **History → Restore:** confirm restoration of all boat records, assignments,
+  map metadata, and positions. The restore becomes a new revision and can itself
+  be undone. Accounts and image files are unaffected.
+- A new edit after undo clears the redo path, but old revisions remain available
+  in History. A stale undo/redo/restore request is rejected if another tab or user
+  changed the marina; refresh history and retry.
+
+Data changes and revision writes commit together. Full snapshots are stored in
+`marina_revisions`; frequent editing will grow the local database. Keep database
+backups, and do not commit local database files. Direct database edits and seed
+scripts are not individually tracked; a later app edit captures their resulting
+state as an imported revision before recording the app change.
+
+Local startup creates the two history tables automatically. Deployments managed
+through Alembic can use migration `ab71d902e643` (`alembic upgrade head`).
+
+Run isolated history checks without touching the preview database:
+
+```sh
+cd backend
+DATABASE_URL=sqlite:///:memory: python -m unittest discover -s tests -p 'test_history*.py' -v
+```

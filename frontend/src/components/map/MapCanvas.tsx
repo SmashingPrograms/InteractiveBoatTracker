@@ -1,3 +1,4 @@
+import { HistoryControls } from '../history/HistoryControls';
 import { useRef, useEffect, useState } from 'react';
 import { Stage, Layer, Image as KonvaImage } from 'react-konva';
 import { Plus, Minus, Maximize2, MousePointer2, X } from 'lucide-react';
@@ -35,6 +36,7 @@ export const MapCanvas = () => {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
+      if (document.querySelector('[role="dialog"]')) return;
       if (useUIStore.getState().showBoatForm || useUIStore.getState().showConfirmDialog) return;
       if (!selected || !currentMap || isSaving || event.ctrlKey || event.metaKey || event.altKey ||
         target.closest('input, textarea, select, button, [contenteditable="true"], [role="dialog"]')) return;
@@ -89,6 +91,7 @@ export const MapCanvas = () => {
       <div><h2 className="font-semibold">{map?.name ?? 'Marina map'}</h2><p className="text-xs text-slate-500">{currentMap?.boats.filter(item => item.boat).length ?? 0} assigned · {currentMap?.boats.filter(item => !item.boat).length ?? 0} available positions</p></div>
       <div className="flex items-center gap-3"><span role="status" className={`text-xs ${error ? 'text-red-600' : 'text-slate-500'}`}>{error ? 'Change not saved' : isSaving ? 'Saving…' : 'Changes save automatically'}</span><Button size="sm" disabled={!map || isSaving} onClick={() => add()}><Plus size={16} className="mr-1" />Add position</Button></div>
     </header>
+    <HistoryControls />
     {error && <div role="alert" className="flex items-center justify-between gap-3 border-b bg-red-50 px-4 py-2 text-sm text-red-700"><span>{error}</span><button onClick={clearError}>Dismiss</button></div>}
     <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
       <div className="relative min-h-64 min-w-0 flex-1">

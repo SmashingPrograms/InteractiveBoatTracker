@@ -1,3 +1,4 @@
+from .history import recorded
 # backend/app/services/boat.py
 from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
@@ -58,6 +59,7 @@ class BoatService:
         return query.order_by(BoatListing.index).offset(skip).limit(limit).all()
     
     @staticmethod
+    @recorded('Create boat')
     def create_boat(db: Session, boat_create: BoatListingCreate) -> BoatListing:
         """Create new boat listing"""
         # Check if index already exists
@@ -66,11 +68,12 @@ class BoatService:
         
         db_boat = BoatListing(**boat_create.dict())
         db.add(db_boat)
-        db.commit()
+        db.flush()
         db.refresh(db_boat)
         return db_boat
     
     @staticmethod
+    @recorded('Update boat')
     def update_boat(db: Session, boat_id: int, boat_update: BoatListingUpdate) -> BoatListing:
         """Update existing boat listing"""
         db_boat = BoatService.get_boat_by_id(db, boat_id)
@@ -87,11 +90,12 @@ class BoatService:
         for field, value in update_data.items():
             setattr(db_boat, field, value)
         
-        db.commit()
+        db.flush()
         db.refresh(db_boat)
         return db_boat
     
     @staticmethod
+    @recorded('Delete boat')
     def delete_boat(db: Session, boat_id: int) -> bool:
         """Delete a listing while preserving its map position for reuse."""
         db_boat = BoatService.get_boat_by_id(db, boat_id)
@@ -101,7 +105,7 @@ class BoatService:
         db_boat.position = None
         
         db.delete(db_boat)
-        db.commit()
+        db.flush()
         return True
     
     # Boat Position methods
@@ -116,17 +120,19 @@ class BoatService:
         return db.query(BoatPosition).filter(BoatPosition.map_id == map_id).all()
     
     @staticmethod
+    @recorded('Create position')
     def create_position(db: Session, position_create: BoatPositionCreate) -> BoatPosition:
         """Create new boat position"""
         if not db.get(Map, position_create.map_id):
             raise NotFoundError("Map not found")
         db_position = BoatPosition(**position_create.dict())
         db.add(db_position)
-        db.commit()
+        db.flush()
         db.refresh(db_position)
         return db_position
     
     @staticmethod
+    @recorded('Update position')
     def update_position(db: Session, position_id: int, position_update: BoatPositionUpdate) -> BoatPosition:
         """Update existing boat position"""
         db_position = BoatService.get_position_by_id(db, position_id)
@@ -137,11 +143,12 @@ class BoatService:
         for field, value in update_data.items():
             setattr(db_position, field, value)
         
-        db.commit()
+        db.flush()
         db.refresh(db_position)
         return db_position
     
     @staticmethod
+    @recorded('Delete position')
     def delete_position(db: Session, position_id: int) -> bool:
         """Delete boat position"""
         db_position = BoatService.get_position_by_id(db, position_id)
@@ -154,10 +161,11 @@ class BoatService:
             db_position.boat_listing.position = None
         
         db.delete(db_position)
-        db.commit()
+        db.flush()
         return True
     
     @staticmethod
+    @recorded('Assign boat to position')
     def assign_boat_to_position(db: Session, boat_id: int, position_id: int) -> BoatListing:
         """Assign a boat listing to a position"""
         db_boat = BoatService.get_boat_by_id(db, boat_id)
@@ -176,11 +184,12 @@ class BoatService:
         db_boat.position = db_position
         db_boat.is_mapped = True
         
-        db.commit()
+        db.flush()
         db.refresh(db_boat)
         return db_boat
     
     @staticmethod
+    @recorded('Unassign boat from position')
     def unassign_boat_from_position(db: Session, boat_id: int) -> BoatListing:
         """Unassign a boat from its current position"""
         db_boat = BoatService.get_boat_by_id(db, boat_id)
@@ -193,7 +202,7 @@ class BoatService:
         db_boat.position = None
         db_boat.is_mapped = False
         
-        db.commit()
+        db.flush()
         db.refresh(db_boat)
         return db_boat
     

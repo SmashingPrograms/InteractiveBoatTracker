@@ -3,12 +3,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from .core.config import settings
-from .core.database import engine
+from .core.database import engine, SessionLocal
 from .models import Base
 from .api.v1 import api_router
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
+
+# Preserve the existing marina before the first tracked edit.
+from .models.revision import HistoryState
+from .services.history import lock_state
+with SessionLocal() as history_db:
+    if history_db.get(HistoryState, 1) is None:
+        lock_state(history_db)
+        history_db.commit()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
