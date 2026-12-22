@@ -1,7 +1,7 @@
 from .history import recorded
 # backend/app/services/boat.py
 from typing import Optional, List, Dict, Any
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, and_
 from ..models.boat_listing import BoatListing
 from ..models.boat_position import BoatPosition
@@ -34,7 +34,7 @@ class BoatService:
         section: Optional[str] = None
     ) -> List[BoatListing]:
         """Get boat listings with filters and pagination"""
-        query = db.query(BoatListing)
+        query = db.query(BoatListing).options(joinedload(BoatListing.position).joinedload(BoatPosition.map))
         
         # Search filter
         if search:
@@ -87,6 +87,27 @@ class BoatService:
                 raise DuplicateError(f"Boat with index {boat_update.index} already exists")
         
         update_data = boat_update.dict(exclude_unset=True)
+        if 'map_id' in update_data:
+            map_id = update_data.pop('map_id')
+            if map_id != db_boat.map_id:
+                if map_id is None:
+                    db_boat.position = None
+                    db_boat.is_mapped = False
+                else:
+                    destination = db.get(Map, map_id)
+                    if not destination or not destination.is_active:
+                        raise NotFoundError('Destination map not found or inactive')
+                    old = db_boat.position
+                    position = BoatPosition(
+                        map_id=map_id, x=destination.image_width / 2, y=destination.image_height / 2,
+                        width=old.width if old else 44, height=old.height if old else 22,
+                        rotation=old.rotation if old else 0, color=old.color if old else 'blue',
+                        stroke_color=old.stroke_color if old else 'black',
+                        stroke_width=old.stroke_width if old else 1,
+                    )
+                    db.add(position)
+                    db_boat.position = position
+                    db_boat.is_mapped = True
         for field, value in update_data.items():
             setattr(db_boat, field, value)
         

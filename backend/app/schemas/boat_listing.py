@@ -31,6 +31,7 @@ class BoatListingCreate(BoatListingBase):
         return v
 
 class BoatListingUpdate(BaseModel):
+    map_id: Optional[int] = Field(None, gt=0)
     index: Optional[int] = Field(None, gt=0)
     name: Optional[str] = Field(None, max_length=100)
     customer_name: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -54,6 +55,8 @@ class BoatListingResponse(BoatListingBase):
     index: int
     is_mapped: bool
     position_id: Optional[int] = None
+    map_id: Optional[int] = None
+    map_name: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     

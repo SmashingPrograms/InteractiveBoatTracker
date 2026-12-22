@@ -26,6 +26,14 @@ class BoatListing(Base):
     # Relationships
     position = relationship("BoatPosition", back_populates="boat_listing", cascade="save-update, merge", single_parent=True)
     
+    @property
+    def map_id(self):
+        return self.position.map_id if self.position else None
+
+    @property
+    def map_name(self):
+        return self.position.map.name if self.position and self.position.map else None
+
     def __repr__(self):
         return f"<BoatListing(index={self.index}, name='{self.name}', customer='{self.customer_name}')>"
 

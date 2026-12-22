@@ -12,6 +12,8 @@ export interface BoatListing {
   notes?: string;
   is_mapped: boolean;
   position_id?: number;
+  map_id?: number | null;
+  map_name?: string | null;
   created_at: string;
   updated_at?: string;
 }
@@ -28,6 +30,7 @@ export interface BoatListingCreate {
 }
 
 export interface BoatListingUpdate {
+  map_id?: number | null;
   index?: number;
   name?: string;
   customer_name?: string;
