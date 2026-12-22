@@ -17,6 +17,8 @@ export interface HistoryStatus {
   revisions: Revision[];
 }
 export const HistoryService = {
+  saveNote: (id: number, note: string, expected_note: string) =>
+    apiClient.put<{ id: number; label: string }>(`/history/${id}/note`, { note, expected_note }),
   list: (before_id?: number) => apiClient.get<HistoryStatus>('/history/', { before_id }),
   change: (action: 'undo' | 'redo' | 'restore', expected_version: number, revision_id?: number) =>
     apiClient.post<HistoryStatus>(`/history/${action}`, { expected_version, revision_id }),

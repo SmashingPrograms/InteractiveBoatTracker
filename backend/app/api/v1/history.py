@@ -23,3 +23,13 @@ def list_history(db: Session = Depends(get_db), limit: int = Query(50, ge=1, le=
 def change_history(action: Literal['undo', 'redo', 'restore'], request: HistoryAction, db: Session = Depends(get_db)):
     history.navigate(db, action, request.expected_version, request.revision_id)
     return history.status(db)
+
+
+class RevisionNote(BaseModel):
+    note: str = Field(min_length=1, max_length=255)
+    expected_note: str = Field(max_length=255)
+
+
+@router.put('/{revision_id}/note')
+def update_revision_note(revision_id: int, request: RevisionNote, db: Session = Depends(get_db)):
+    return history.update_note(db, revision_id, request.note, request.expected_note)

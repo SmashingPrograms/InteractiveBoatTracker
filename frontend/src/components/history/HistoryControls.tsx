@@ -1,3 +1,4 @@
+import { RevisionNote } from './RevisionNote';
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, Undo2, Redo2 } from 'lucide-react';
@@ -86,9 +87,10 @@ export const HistoryControls = () => {
         {revisions.isError && <p role="alert">Unable to load revisions. <button className="underline" onClick={() => void revisions.refetch()}>Retry</button></p>}
         {revisions.data?.pages.flatMap(page => page.revisions).map(revision => <article key={revision.id} className="rounded-lg border border-slate-200 p-4">
           <div className="flex items-start justify-between gap-3">
-            <div><p className="text-sm font-semibold">#{revision.id} · {revision.label} {status.data?.current_id === revision.id && <span className="ml-1 text-blue-600">Current</span>}</p><p className="mt-1 text-xs text-slate-500">{localTime(revision.created_at)} · {revision.actor || 'System'}{revision.parent_id ? ` · Based on #${revision.parent_id}` : ''}</p></div>
+            <div><p className="text-sm font-semibold">#{revision.id} {status.data?.current_id === revision.id && <span className="ml-1 text-blue-600">Current</span>}</p><p className="mt-1 text-xs text-slate-500">{localTime(revision.created_at)} · {revision.actor || 'System'}{revision.parent_id ? ` · Based on #${revision.parent_id}` : ''}</p></div>
             <Button size="sm" variant="secondary" disabled={busy || revision.id === status.data?.current_id} onClick={() => { setRestoreId(revision.id); setRestoreVersion(status.data?.version ?? null); }}>Restore</Button>
           </div>
+          <RevisionNote revision={revision} disabled={busy} />
           {revision.changes.length > 0 && <details className="mt-3 text-xs"><summary className="cursor-pointer text-slate-600">View changes ({revision.changes.length} records)</summary>
             {revision.changes.map(change => <div key={`${change.entity}-${change.id}`} className="mt-3"><p className="font-semibold capitalize">{change.entity} #{change.id} · {change.action}</p><dl className="mt-1 space-y-1">{Object.entries(change.fields).map(([field, values]) => <div key={field} className="break-words"><dt className="inline font-medium">{field}: </dt><dd className="inline"><span className="text-slate-500">{valueText(values.before)}</span> → {valueText(values.after)}</dd></div>)}</dl></div>)}
           </details>}

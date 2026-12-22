@@ -155,3 +155,23 @@ def status(db, limit=50, before_id=None):
         'revisions': [{'id': r.id, 'parent_id': r.parent_id, 'label': r.label,
                        'actor': r.actor, 'created_at': r.created_at, 'changes': r.changes} for r in rows[:limit]],
     }
+
+
+def update_note(db, revision_id, note, expected_note):
+    """Edit revision metadata without changing snapshots or the undo/redo cursor."""
+    note = note.strip()
+    if not note or len(note) > 255:
+        raise HTTPException(422, 'Enter a note between 1 and 255 characters.')
+    try:
+        result = db.execute(update(Revision).where(
+            Revision.id == revision_id, Revision.label == expected_note
+        ).values(label=note))
+        if result.rowcount != 1:
+            exists = db.scalar(select(Revision.id).where(Revision.id == revision_id))
+            raise HTTPException(409 if exists else 404,
+                                'This note was edited elsewhere. Reload it before saving.' if exists else 'Revision not found.')
+        db.commit()
+        return {'id': revision_id, 'label': note}
+    except Exception:
+        db.rollback()
+        raise

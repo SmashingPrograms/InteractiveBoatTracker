@@ -56,3 +56,26 @@ class HistoryAPITests(unittest.TestCase):
         self.assertEqual(self.request('GET', f'/boats/{boat["id"]}')['position_id'], position['id'])
         conflict = self.client.post('/api/v1/history/undo', headers=self.headers, json={'expected_version': state['version']})
         self.assertEqual(conflict.status_code, 409)
+
+    def test_notes_persist_without_changing_history_and_reject_stale_edits(self):
+        self.request('POST', '/boats/', json={'index': 1, 'customer_name': 'Demo'})
+        before = self.request('GET', '/history/')
+        revision = before['revisions'][0]
+        path = f'/history/{revision["id"]}/note'
+        payload = {'note': '  Spring layout ready  ', 'expected_note': revision['label']}
+        self.assertIn(self.client.put('/api/v1' + path, json=payload).status_code, (401, 403))
+        saved = self.request('PUT', path, json=payload)
+        self.assertEqual(saved['label'], 'Spring layout ready')
+        after = self.request('GET', '/history/')
+        self.assertEqual(after['revisions'][0]['label'], 'Spring layout ready')
+        for key in ('version', 'current_id', 'can_undo', 'can_redo'):
+            self.assertEqual(after[key], before[key])
+        self.assertEqual(len(after['revisions']), len(before['revisions']))
+        self.assertEqual(self.client.put('/api/v1' + path, headers=self.headers, json=payload).status_code, 409)
+        for note in ('   ', 'x' * 256):
+            invalid = self.client.put('/api/v1' + path, headers=self.headers, json={'note': note, 'expected_note': saved['label']})
+            self.assertEqual(invalid.status_code, 422)
+        self.request('POST', '/history/undo', json={'expected_version': after['version']})
+        self.assertEqual(self.request('GET', '/history/')['revisions'][0]['label'], 'Spring layout ready')
+        missing = self.client.put('/api/v1/history/999999/note', headers=self.headers, json={'note': 'Missing', 'expected_note': ''})
+        self.assertEqual(missing.status_code, 404)
