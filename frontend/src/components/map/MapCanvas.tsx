@@ -96,7 +96,7 @@ export const MapCanvas = () => {
     <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
       <div className="relative min-h-64 min-w-0 flex-1">
         <div ref={viewport} className="h-full overflow-auto">
-          {!map ? <div className="flex h-full items-center justify-center p-8 text-center text-slate-500"><div><p>{isLoading ? 'Loading marina map…' : 'Map 1 is not available.'}</p>{useMapStore.getState().selectedMapId && <Button className="mt-3" variant="secondary" onClick={() => void loadMap(useMapStore.getState().selectedMapId!)}>Retry</Button>}</div></div> : imageStatus === 'failed' ? <p role="alert" className="p-8 text-red-600">The map image could not be loaded. Please refresh to try again.</p> :
+          {!map ? <div className="flex h-full items-center justify-center p-8 text-center text-slate-500"><div><p>{isLoading ? 'Loading marina map…' : 'The selected map is not available.'}</p>{useMapStore.getState().selectedMapId && <Button className="mt-3" variant="secondary" onClick={() => void loadMap(useMapStore.getState().selectedMapId!)}>Retry</Button>}</div></div> : imageStatus === 'failed' ? <p role="alert" className="p-8 text-red-600">The map image could not be loaded. Please refresh to try again.</p> :
           <Stage width={width} height={height} onClick={event => { if (background(event)) setSelectedPosition(null); }} onTap={event => { if (background(event)) setSelectedPosition(null); }}
             onDblClick={event => {
               if (!background(event)) return;

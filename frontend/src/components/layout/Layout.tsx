@@ -15,9 +15,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   // Auto-select first map if none selected
   useEffect(() => {
-    if (maps.length > 0 && !selectedMapId) {
+    if (maps.length > 0 && (!selectedMapId || !maps.some(map => map.id === selectedMapId))) {
       const mainMap = maps.find(map => map.image_path === 'Map 1.jpg');
-      if (mainMap) setCurrentMap(mainMap.id);
+      setCurrentMap((mainMap || maps[0]).id);
     }
   }, [maps, selectedMapId, setCurrentMap]);
 

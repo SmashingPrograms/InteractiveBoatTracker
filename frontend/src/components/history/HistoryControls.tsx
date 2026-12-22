@@ -1,3 +1,4 @@
+import { MapService } from '../../services/maps';
 import { historyDateRange } from '../../utils/historyDates';
 import type { DatePreset } from '../../utils/historyDates';
 import { RevisionNote } from './RevisionNote';
@@ -16,6 +17,7 @@ const localTime = (value: string) => new Date(/Z$|[+-]\d\d:\d\d$/.test(value) ? 
 
 export const HistoryControls = () => {
   const client = useQueryClient();
+  const currentMapName = useMapStore(state => state.currentMap?.map.name);
   const saving = useMapStore(state => state.isSaving);
   const ui = useUIStore();
   const mutations = useIsMutating();
@@ -48,7 +50,12 @@ export const HistoryControls = () => {
       const result = await HistoryService.change(action, action === 'restore' ? restoreVersion ?? status.data.version : status.data.version, id);
       client.setQueryData(['history', 'status'], result);
       useUIStore.getState().setSelectedPosition(null);
-      await useMapStore.getState().refreshMap();
+      const maps = await MapService.getMaps({ active_only: true });
+      client.setQueryData(['maps'], maps);
+      const selected = useMapStore.getState().selectedMapId;
+      const nextMap = maps.find(map => map.id === selected) || maps[0];
+      if (nextMap) await useMapStore.getState().loadMap(nextMap.id);
+      else useMapStore.setState({ currentMap: null, selectedMapId: null });
       await Promise.all(['boats', 'boat', 'maps', 'mapWithBoats', 'history'].map(key => client.invalidateQueries({ queryKey: [key] })));
       setRestoreId(null);
       setNotice(action === 'restore' ? `Restored revision #${id}. You can undo this restore.` : action === 'undo' ? 'Last change undone.' : 'Change redone.');
@@ -84,11 +91,11 @@ export const HistoryControls = () => {
       {(error || status.isError) && <span role="alert" className="text-xs text-red-700">{error || 'History could not load.'} <button className="underline" onClick={() => { setError(null); void status.refetch(); }}>Refresh history</button></span>}
     </div>
     <Modal isOpen={open} onClose={close} title="Marina version history" size="xl" className="max-h-[90dvh] overflow-y-auto">
-      <p className="mb-4 text-sm text-slate-600">Shared history for all boats and map positions. Undo: Ctrl/Cmd+Z. Redo: Ctrl/Cmd+Shift+Z. Restoring replaces boat details and the entire layout, including added or deleted boats. It creates a new revision and can be undone.</p>
+      <p className="mb-4 text-sm text-slate-600">Viewing {currentMapName || 'no map'}. History covers all maps and boats; each revision lists the maps it changed. Undo: Ctrl/Cmd+Z. Redo: Ctrl/Cmd+Shift+Z. Restoring replaces boat details and layouts on every map, including added or deleted boats. It creates a new revision and can be undone.</p>
       {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="mb-3 text-sm text-green-700">{notice}</p>}
       {restoreId !== null && <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-        <p>Restore the entire marina to revision #{restoreId}? Changes made after that revision will be replaced. Their saved revisions will remain in history.</p>
+        <p>Restore all maps and boats to revision #{restoreId}? Changes made after that revision will be replaced. Their saved revisions will remain in history.</p>
         <div className="mt-3 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void change('restore', restoreId)}>Restore revision #{restoreId}</Button><Button size="sm" variant="secondary" disabled={saving} onClick={() => setRestoreId(null)}>Cancel</Button></div>
       </div>}
       <form className="mb-4 space-y-3 rounded-lg bg-slate-50 p-3" onSubmit={event => {
@@ -131,6 +138,7 @@ export const HistoryControls = () => {
             <div><p className="text-sm font-semibold">#{revision.id} {status.data?.current_id === revision.id && <span className="ml-1 text-blue-600">Current</span>}</p><p className="mt-1 text-xs text-slate-500">{localTime(revision.created_at)} · {revision.actor || 'System'}{revision.parent_id ? ` · Based on #${revision.parent_id}` : ''}</p></div>
             <Button size="sm" variant="secondary" disabled={busy || revision.id === status.data?.current_id} onClick={() => { setRestoreId(revision.id); setRestoreVersion(status.data?.version ?? null); }}>Restore</Button>
           </div>
+          <p className="mt-2 text-xs text-slate-500">Affected maps: {revision.maps?.length ? revision.maps.map(map => map.name).join(', ') : 'Unassigned boats / no map'}</p>
           <RevisionNote revision={revision} disabled={busy} />
           {revision.changes.length > 0 && <details className="mt-3 text-xs"><summary className="cursor-pointer text-slate-600">View changes ({revision.changes.length} records)</summary>
             {revision.changes.map(change => <div key={`${change.entity}-${change.id}`} className="mt-3"><p className="font-semibold capitalize">{change.entity} #{change.id} · {change.action}</p><dl className="mt-1 space-y-1">{Object.entries(change.fields).map(([field, values]) => <div key={field} className="break-words"><dt className="inline font-medium">{field}: </dt><dd className="inline"><span className="text-slate-500">{valueText(values.before)}</span> → {valueText(values.after)}</dd></div>)}</dl></div>)}

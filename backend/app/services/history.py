@@ -139,6 +139,29 @@ def navigate(db, action, expected_version, revision_id=None):
         raise
 
 
+def revision_maps(revision, before):
+    """Resolve affected maps from historical snapshots, including removed assignments."""
+    names = {}
+    for data in (before or {}, revision.snapshot):
+        maps = {row['id']: row for row in data.get('maps', [])}
+        positions = {row['id']: row for row in data.get('positions', [])}
+        boats = {row['id']: row for row in data.get('boats', [])}
+        for change in revision.changes:
+            map_id = None
+            if change.get('entity') == 'maps':
+                map_id = change['id']
+            elif change.get('entity') == 'positions':
+                map_id = positions.get(change['id'], {}).get('map_id')
+            elif change.get('entity') == 'boats':
+                position_id = boats.get(change['id'], {}).get('position_id')
+                map_id = positions.get(position_id, {}).get('map_id')
+            if map_id in maps:
+                names[map_id] = maps[map_id]['name']
+        if not revision.changes:  # Initial state includes every map in its snapshot.
+            names.update({id: row['name'] for id, row in maps.items()})
+    return [{'id': id, 'name': names[id]} for id in sorted(names)]
+
+
 def status(db, limit=10, before_id=None, search="", date_from=None, date_to=None, sort="newest"):
     if date_from and date_to and date_from > date_to:
         raise HTTPException(422, "Start date must be on or before end date.")
@@ -171,6 +194,15 @@ def status(db, limit=10, before_id=None, search="", date_from=None, date_to=None
         else:
             query = query.where(or_(created < timestamp(cursor.created_at), and_(created == timestamp(cursor.created_at), Revision.id < cursor.id)))
     rows = list(db.scalars(query))
+    page = rows[:limit]
+    ids = {id for row in page for id in (row.id, row.parent_id) if id is not None}
+    snapshots = dict(db.execute(select(Revision.id, Revision.snapshot).where(Revision.id.in_(ids))).all())
+    contexts = {}
+    for row in page:
+        # Populate the deferred field from the batch read, avoiding one query per revision.
+        from sqlalchemy.orm.attributes import set_committed_value
+        set_committed_value(row, 'snapshot', snapshots[row.id])
+        contexts[row.id] = revision_maps(row, snapshots.get(row.parent_id))
     return {
         'version': state.version if state else 0,
         'current_id': state.current_id if state else None,
@@ -178,7 +210,7 @@ def status(db, limit=10, before_id=None, search="", date_from=None, date_to=None
         'can_redo': bool(state and state.redo_ids),
         'next_before': rows[limit - 1].id if len(rows) > limit else None,
         'revisions': [{'id': r.id, 'parent_id': r.parent_id, 'label': r.label,
-                       'actor': r.actor, 'created_at': r.created_at, 'changes': r.changes} for r in rows[:limit]],
+                       'actor': r.actor, 'created_at': r.created_at, 'changes': r.changes, 'maps': contexts[r.id]} for r in rows[:limit]],
     }
 
 

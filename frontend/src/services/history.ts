@@ -3,6 +3,7 @@ import { apiClient } from './api';
 export interface Revision {
   id: number;
   parent_id: number | null;
+  maps: { id: number; name: string }[];
   label: string;
   actor: string | null;
   created_at: string;

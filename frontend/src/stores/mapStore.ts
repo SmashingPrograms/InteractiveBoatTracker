@@ -1,3 +1,4 @@
+import { useUIStore } from './uiStore';
 import { create } from 'zustand';
 import type { Map, MapWithBoats } from '../types/map';
 import type { BoatPosition, BoatPositionCreate, BoatPositionUpdate } from '../types/boat';
@@ -24,6 +25,7 @@ interface MapState {
 }
 
 export const useMapStore = create<MapState>((set, get) => {
+  let loadSequence = 0;
   const save = async <T,>(operation: () => Promise<T>): Promise<T> => {
     if (get().isSaving) throw new Error('Please wait for the current change to finish saving.');
     set({ isSaving: true, error: null });
@@ -40,12 +42,14 @@ export const useMapStore = create<MapState>((set, get) => {
       catch (error) { set({ error: String(error) }); }
     },
     loadMap: async (id) => {
-      set({ isLoading: true, selectedMapId: id, error: null });
+      const sequence = ++loadSequence;
+      useUIStore.setState({ selectedPositionId: null, mapZoom: 1 });
+      set({ isLoading: true, selectedMapId: id, currentMap: null, error: null });
       try {
         const currentMap = await MapService.getMapWithBoats(id);
-        if (get().selectedMapId === id) set({ currentMap });
-      } catch (error) { set({ error: error instanceof Error ? error.message : 'Unable to load map' }); }
-      finally { set({ isLoading: false }); }
+        if (sequence === loadSequence) set({ currentMap });
+      } catch (error) { if (sequence === loadSequence) set({ error: error instanceof Error ? error.message : 'Unable to load map' }); }
+      finally { if (sequence === loadSequence) set({ isLoading: false }); }
     },
     refreshMap: async () => {
       const id = get().selectedMapId;
@@ -53,7 +57,7 @@ export const useMapStore = create<MapState>((set, get) => {
       const currentMap = await MapService.getMapWithBoats(id);
       if (get().selectedMapId === id) set({ currentMap });
     },
-    setCurrentMap: id => { void get().loadMap(id); },
+    setCurrentMap: id => { if (!get().isSaving) void get().loadMap(id); },
     createPosition: data => save(async () => {
       const map = get().currentMap?.map;
       if (!map) throw new Error('The map has not loaded yet.');
@@ -62,16 +66,16 @@ export const useMapStore = create<MapState>((set, get) => {
         x: map.image_width / 2, y: map.image_height / 2,
         ...data, map_id: map.id,
       });
-      set(state => ({ currentMap: state.currentMap ? {
+      set(state => ({ currentMap: state.currentMap?.map.id === position.map_id ? {
         ...state.currentMap, boats: [...state.currentMap.boats, { position }],
-      } : null }));
+      } : state.currentMap }));
       return position;
     }),
     updatePosition: (id, updates) => save(async () => {
       const position = await PositionService.updatePosition(id, updates);
-      set(state => ({ currentMap: state.currentMap ? {
+      set(state => ({ currentMap: state.currentMap?.map.id === position.map_id ? {
         ...state.currentMap, boats: state.currentMap.boats.map(item => item.position.id === id ? { ...item, position } : item),
-      } : null }));
+      } : state.currentMap }));
     }),
     deletePosition: id => save(async () => {
       await PositionService.deletePosition(id);

@@ -413,9 +413,11 @@ For technical issues or feature requests:
 
 ---
 
-## Current single-map preview
+## Marina maps
 
-The main app opens **Map 1**, using `frontend/public/assets/maps/Map 1.jpg`.
+The main app opens **Map 1**. Use the **Map** selector in the navigation bar to
+switch among Map 1, Map 2, and Map 3. Their images live in
+`frontend/public/assets/maps/`.
 To register it in the configured backend database, run from the repository root:
 
 ```sh
@@ -433,8 +435,8 @@ position; removing a position keeps the boat in the list.
 
 Keyboard controls with a marker selected: arrows/WASD move, Shift moves faster,
 `[`/`]` rotate, `+`/`-` resize, and Escape deselects. Zoom and Fit controls are
-at the bottom of the map. Map switching remains a future UI feature; the data
-model still associates each position with a map.
+at the bottom of the map. Each position belongs to one map. **Find on map** switches to the correct map
+before selecting the boat; switching maps clears the selected marker and resets zoom.
 
 ## Next Phase: v3.0 Features
 
@@ -506,3 +508,22 @@ Spring preparation, and Winter storage. Login remains
 For repeatable dates, use `--seed 2024 --as-of 2026-12-21`; without `--as-of`,
 the script uses the current UTC time. Restart the backend after seeding.
 Database backups and generated databases are ignored by Git; commit the seeder.
+
+### Register all three maps
+
+```sh
+python scripts/seed_maps.py --demo-positions
+```
+
+This defaults to `backend/test.db` (or respects `DATABASE_URL`). It registers
+missing maps with their natural image dimensions, and optionally assigns up to
+eight unassigned fictional demo boats to each empty map. Existing maps,
+placements, and real customer records are preserved. Running it again does not
+duplicate maps, placements, or revisions. Run it after `seed_history_demo.py`
+if you reset the demo database and want all three maps again.
+
+History shows the map currently being viewed and lists the **affected maps** on
+each revision, using that revision's historical names and assignments. History,
+undo/redo, and restoring a revision are shared across the entire marina, not
+limited to the selected map. Restoring a revision from before a map was added
+also removes that map's registration; undoing the restore brings it back.
