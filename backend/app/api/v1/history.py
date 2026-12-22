@@ -1,4 +1,5 @@
 from typing import Literal
+from datetime import date
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -15,8 +16,14 @@ class HistoryAction(BaseModel):
 
 
 @router.get('/')
-def list_history(db: Session = Depends(get_db), limit: int = Query(50, ge=1, le=100), before_id: int | None = Query(None, gt=0)):
-    return history.status(db, limit, before_id)
+def list_history(
+    db: Session = Depends(get_db), limit: int = Query(10, ge=1, le=100),
+    before_id: int | None = Query(None, gt=0),
+    search: str = Query('', max_length=255),
+    date_from: date | None = None, date_to: date | None = None,
+    sort: Literal['newest', 'oldest'] = 'newest',
+):
+    return history.status(db, limit, before_id, search, date_from, date_to, sort)
 
 
 @router.post('/{action}')

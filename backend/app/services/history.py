@@ -1,7 +1,7 @@
 """Atomic marina snapshots. Users, credentials and image file bytes are never restored."""
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from functools import wraps
-from sqlalchemy import DateTime, delete, insert, select, update
+from sqlalchemy import DateTime, String, cast, func, or_, and_, delete, insert, select, update
 from sqlalchemy.orm import defer
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -139,12 +139,37 @@ def navigate(db, action, expected_version, revision_id=None):
         raise
 
 
-def status(db, limit=50, before_id=None):
+def status(db, limit=10, before_id=None, search="", date_from=None, date_to=None, sort="newest"):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(422, "Start date must be on or before end date.")
     state = db.get(HistoryState, 1, populate_existing=True)
     parent_id = db.scalar(select(Revision.parent_id).where(Revision.id == state.current_id)) if state and state.current_id else None
-    query = select(Revision).options(defer(Revision.snapshot)).order_by(Revision.id.desc()).limit(limit + 1)
+    # SQLite defaults omit fractional seconds; normalize for reliable timestamp ties.
+    timestamp = (lambda value: func.julianday(value)) if db.get_bind().dialect.name == 'sqlite' else (lambda value: value)
+    created = timestamp(Revision.created_at)
+    ascending = sort == 'oldest'
+    order = (created.asc(), Revision.id.asc()) if ascending else (created.desc(), Revision.id.desc())
+    query = select(Revision).options(defer(Revision.snapshot)).order_by(*order).limit(limit + 1)
+    if search.strip():
+        term = search.strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        pattern = f'%{term}%'
+        query = query.where(or_(Revision.label.ilike(pattern, escape='\\'), Revision.actor.ilike(pattern, escape='\\'), cast(Revision.changes, String).ilike(pattern, escape='\\')))
+    if date_from:
+        query = query.where(created >= timestamp(datetime.combine(date_from, time.min)))
+    if date_to:
+        # Exclusive next-day boundary includes the entire selected UTC end date.
+        if date_to.year < 9999:
+            query = query.where(created < timestamp(datetime.combine(date_to + timedelta(days=1), time.min)))
+        else:
+            query = query.where(created <= timestamp(datetime.combine(date_to, time.max)))
     if before_id:
-        query = query.where(Revision.id < before_id)
+        cursor = db.get(Revision, before_id)
+        if cursor is None:
+            raise HTTPException(404, 'Revision cursor not found.')
+        if ascending:
+            query = query.where(or_(created > timestamp(cursor.created_at), and_(created == timestamp(cursor.created_at), Revision.id > cursor.id)))
+        else:
+            query = query.where(or_(created < timestamp(cursor.created_at), and_(created == timestamp(cursor.created_at), Revision.id < cursor.id)))
     rows = list(db.scalars(query))
     return {
         'version': state.version if state else 0,

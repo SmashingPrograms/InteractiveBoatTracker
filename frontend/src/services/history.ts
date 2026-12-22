@@ -16,10 +16,16 @@ export interface HistoryStatus {
   next_before: number | null;
   revisions: Revision[];
 }
+export interface HistoryFilters {
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+  sort?: 'newest' | 'oldest';
+}
 export const HistoryService = {
   saveNote: (id: number, note: string, expected_note: string) =>
     apiClient.put<{ id: number; label: string }>(`/history/${id}/note`, { note, expected_note }),
-  list: (before_id?: number) => apiClient.get<HistoryStatus>('/history/', { before_id }),
+  list: (before_id?: number, filters: HistoryFilters = {}) => apiClient.get<HistoryStatus>('/history/', { before_id, limit: 10, ...filters }),
   change: (action: 'undo' | 'redo' | 'restore', expected_version: number, revision_id?: number) =>
     apiClient.post<HistoryStatus>(`/history/${action}`, { expected_version, revision_id }),
 };

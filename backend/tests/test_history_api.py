@@ -79,3 +79,30 @@ class HistoryAPITests(unittest.TestCase):
         self.assertEqual(self.request('GET', '/history/')['revisions'][0]['label'], 'Spring layout ready')
         missing = self.client.put('/api/v1/history/999999/note', headers=self.headers, json={'note': 'Missing', 'expected_note': ''})
         self.assertEqual(missing.status_code, 404)
+
+    def test_history_filters_sorting_and_ten_item_pages(self):
+        from datetime import datetime
+        from app.models.revision import Revision
+        with Session(self.engine) as db:
+            for index in range(23):
+                db.add(Revision(label='Spring 100%' if index == 0 else 'Spring layout' if index % 2 == 0 else 'Winter layout',
+                                actor='planner@example.com', created_at=datetime(2026, 1, 1 if index < 11 else 2, 12),
+                                snapshot={}, changes=[{'name': 'Horizon'}]))
+            db.commit()
+        for sort in ('newest', 'oldest'):
+            first = self.request('GET', '/history/', params={'sort': sort})
+            second = self.request('GET', '/history/', params={'sort': sort, 'before_id': first['next_before']})
+            third = self.request('GET', '/history/', params={'sort': sort, 'before_id': second['next_before']})
+            self.assertEqual([len(page['revisions']) for page in (first, second, third)], [10, 10, 3])
+            self.assertIsNone(third['next_before'])
+            ids = [r['id'] for page in (first, second, third) for r in page['revisions']]
+            self.assertEqual(ids, sorted(set(ids), reverse=sort == 'newest'))
+        filtered = self.request('GET', '/history/', params={'date_from': '2026-01-02', 'date_to': '2026-01-02', 'search': 'SPRING', 'sort': 'oldest'})
+        self.assertEqual(len(filtered['revisions']), 6)
+        self.assertIsNone(filtered['next_before'])
+        self.assertEqual(len(self.request('GET', '/history/', params={'search': '100%'})['revisions']), 1)
+        self.assertEqual(len(self.request('GET', '/history/', params={'search': 'horizon'})['revisions']), 10)
+        self.assertEqual(len(self.request('GET', '/history/', params={'search': 'planner@example.com'})['revisions']), 10)
+        self.assertEqual(self.request('GET', '/history/', params={'search': 'does-not-exist'})['revisions'], [])
+        invalid = self.client.get('/api/v1/history/', headers=self.headers, params={'date_from': '2026-01-03', 'date_to': '2026-01-01'})
+        self.assertEqual(invalid.status_code, 422)

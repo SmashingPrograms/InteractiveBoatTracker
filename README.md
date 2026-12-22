@@ -480,3 +480,29 @@ Run isolated history checks without touching the preview database:
 cd backend
 DATABASE_URL=sqlite:///:memory: python -m unittest discover -s tests -p 'test_history*.py' -v
 ```
+
+History filters support keywords in notes, authors, and changed values, plus inclusive UTC date ranges. Choose oldest or newest first; results load 10 at a time using **Load more**. Use **Apply filters** or Enter to search, and **Clear** to reset.
+
+### History date presets and repeatable demo data
+
+History offers **Today**, **Yesterday**, **This week**, **This month**, and
+**This year**, plus **All dates**. Presets apply immediately and use UTC; weeks
+start on Monday. Select **Custom range…** beside them to reveal the date inputs.
+
+To replace the local preview with fictional data, stop the backend and run:
+
+```sh
+python scripts/seed_history_demo.py --reset
+```
+
+This targets only `backend/test.db`, backs up any existing database under
+`backend/backups/`, and replaces it only after the new database is built.
+It creates 100 boats, 40 positions, and 241 linked, restorable revisions starting
+in January 2024. Of the 240 edits, 160 occur in the last seven UTC days, including
+20 today and 25 yesterday. Notes include searchable terms such as Horizon,
+Spring preparation, and Winter storage. Login remains
+`admin@pier11marina.com` / `Admin123` (local demo only).
+
+For repeatable dates, use `--seed 2024 --as-of 2026-12-21`; without `--as-of`,
+the script uses the current UTC time. Restart the backend after seeding.
+Database backups and generated databases are ignored by Git; commit the seeder.
